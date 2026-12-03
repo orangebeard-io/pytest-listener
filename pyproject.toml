@@ -23,7 +23,7 @@ classifiers = [
 ]
 dependencies = [
     "pytest>=7.4",
-    "orangebeard-client>=2.10.0",
+    "orangebeard-client>=2.11.0",
 ]
 
 [[project.authors]]
