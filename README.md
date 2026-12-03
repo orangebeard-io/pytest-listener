@@ -28,13 +28,16 @@ Configuration is shared with the other Orangebeard listeners. Environment variab
 ```json
 {
   "endpoint": "https://app.orangebeard.io/{your-organization}",
-  "token": "00000000-0000-0000-0000-000000000000",
+  "token": "obp_YOUR_TOKEN",
   "project": "my-project",
   "testset": "nightly",
   "description": "Nightly regression",
   "attributes": [{"key": "env", "value": "acceptance"}, {"value": "smoke"}]
 }
 ```
+
+`token` is a personal access token with the `listener` scope, granted for your organization and project. The older
+listener token (UUID) still works, but is deprecated and stops working on 1 April 2027.
 
 | Setting          | Environment variable    | pytest option / ini                       |
 |------------------|-------------------------|-------------------------------------------|

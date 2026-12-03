@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+* Requires orangebeard-client 2.11.0: a personal access token (`obp_...`) with the `listener` scope can be used as
+  access token. Listener tokens keep working until 1 April 2027.
+
 ## 0.4.0
 
 * Parallel runs with pytest-xdist (`-n`) are reported: one test run for all workers.
