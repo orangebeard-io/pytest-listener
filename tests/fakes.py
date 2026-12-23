@@ -20,6 +20,11 @@ class FakeOrangebeardClient:
     def start_test_run(self, start_test_run, direct=False):
         return self._record('start_test_run', start_test_run, uuid.uuid4())
 
+    run_state = None  # the answer of get_test_run_state
+
+    def get_test_run_state(self, test_run_uuid):
+        return self._record('get_test_run_state', test_run_uuid, self.run_state)
+
     def start_suite(self, start_suite):
         return self._record('start_suite', start_suite, [uuid.uuid4() for _ in start_suite.suiteNames])
 

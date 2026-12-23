@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+
+* A run given with `ORANGEBEARD_TESTRUN_UUID` is only used while it is open. When it is already finished, or not known
+  by Orangebeard, the results are reported to a new run, which has the attribute `replaces_run`. Before, they got lost.
+  With pytest-xdist the main process decides this once for all workers.
+* Requires orangebeard-client 2.14.0.
+
 ## 0.5.0
 
 * Requires orangebeard-client 2.11.0: a personal access token (`obp_...`) with the `listener` scope can be used as

@@ -10,7 +10,7 @@ from orangebeard.entity.LogFormat import LogFormat
 from orangebeard.entity.LogLevel import LogLevel
 from orangebeard.entity.TestStatus import TestStatus
 
-from orangebeard_pytest import artifacts, config as ob_config, context, ids, mapping, markdown, parallel
+from orangebeard_pytest import artifacts, config as ob_config, context, existing_run, ids, mapping, markdown, parallel
 from orangebeard_pytest.reporter import OrangebeardReporter
 from orangebeard_pytest.steps import OrangebeardApi
 
@@ -130,12 +130,17 @@ class OrangebeardPlugin:
     # ------------------------------------------------------------------ run
 
     def pytest_sessionstart(self, session):
+        problem = None
         try:
+            if not parallel.is_worker(self.config):  # the main process has checked the run of its workers
+                problem = existing_run.replace_when_closed(create_client, self.settings)
             client = create_client(self.settings.params, self.settings)
         except Exception as error:
             warnings.warn(f'Orangebeard reporting disabled, could not create the client: {error}')
             return
         self.reporter = OrangebeardReporter(client, self.settings)
+        if problem:
+            self.reporter.problems.append(problem)
         self.reporter.start_run()
         self._previous_context = context.activate(self.reporter)
 

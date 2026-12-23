@@ -14,6 +14,7 @@ class FakeOrangebeardServer:
     def __init__(self):
         self.requests = []  # dicts: method, path, body, response - in the order they arrived
         self.reject_run_start = False
+        self.run_states = ['RUNNING']  # answers to 'is this run open?', the last one repeats; None: no such endpoint
         self.url = None
         self._loop = None
         self._runner = None
@@ -26,7 +27,12 @@ class FakeOrangebeardServer:
         record = {'method': request.method, 'path': request.path, 'body': body, 'response': None}
         self.requests.append(record)
         path = request.path
-        if path.endswith('/test-run/start'):
+        if '/test-run/state/' in path:
+            state = self.run_states.pop(0) if len(self.run_states) > 1 else self.run_states[0]
+            if state is None:
+                return web.Response(status=404)
+            record['response'] = {'state': state}
+        elif path.endswith('/test-run/start'):
             if self.reject_run_start:  # no UUID in the answer (an error status would make the client retry for long)
                 return web.Response(status=204)
             record['response'] = str(uuid.uuid4())

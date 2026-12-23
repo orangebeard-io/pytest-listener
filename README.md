@@ -167,6 +167,9 @@ orangebeard-cli -x finish -id "$run"
 
 * With `ORANGEBEARD_TESTRUN_UUID` set, the plugin reports into that run and neither starts nor finishes it. The test
   set, description and run attributes are the ones given to `orangebeard-cli -x start`.
+* The run has to be open. When Orangebeard says it is finished or unknown (for example because the variable was left
+  behind by an earlier pipeline), pytest starts and finishes a run of its own, with the attribute `replaces_run`, and
+  says so in the terminal summary. So set the variable per pipeline run, never machine-wide.
 * The jobs can use `-n` as well.
 * Tests need different names in different jobs. Two jobs running the same test (for example on two Python versions)
   report it under one name, which Orangebeard sees as a retry. The browser of pytest-playwright is part of the name.

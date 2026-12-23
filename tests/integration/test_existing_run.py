@@ -2,6 +2,8 @@
 import subprocess
 import sys
 
+import pytest
+
 RUN = '44444444-4444-4444-4444-444444444444'
 
 TESTS = '''
@@ -57,3 +59,40 @@ def test_a_value_that_is_no_uuid_is_an_error_when_reporting_is_forced(pytester, 
     assert result.ret != 0
     result.stderr.fnmatch_lines(['*ORANGEBEARD_TESTRUN_UUID*'])
     assert not server.requests
+
+
+@pytest.mark.parametrize('state', ['FINISHED', 'PROCESSED', 'UNKNOWN'])
+def test_a_run_that_is_not_open_is_replaced_by_a_new_one(pytester, server, monkeypatch, state):
+    server.run_states = [state]
+    monkeypatch.setenv('ORANGEBEARD_TESTRUN_UUID', RUN)
+    monkeypatch.setenv('ORANGEBEARD_ATTRIBUTES', 'smoke')
+    pytester.makepyfile(TESTS)
+    result = pytester.runpytest_subprocess()
+    result.assert_outcomes(passed=2)
+
+    [start] = server.of('/test-run/start')
+    [finish] = server.of('/test-run/finish/')
+    assert [(a.get('key'), a['value']) for a in start['body']['attributes']] == [(None, 'smoke'), ('replaces_run', RUN)]
+    assert {r['body']['testRunUUID'] for r in server.of('/test/start')} == {start['response']}
+    assert finish['path'].endswith(start['response'])
+    result.stdout.fnmatch_lines([f'*Orangebeard: problem while reporting*{RUN}*{state}*new run*'])
+
+
+def test_a_run_that_is_only_known_at_the_second_look_is_joined(pytester, server, monkeypatch):
+    server.run_states = ['UNKNOWN', 'RUNNING']
+    monkeypatch.setenv('ORANGEBEARD_TESTRUN_UUID', RUN)
+    pytester.makepyfile(TESTS)
+    result = pytester.runpytest_subprocess()
+    assert not server.of('/test-run/start')
+    assert {r['body']['testRunUUID'] for r in server.of('/test/start')} == {RUN}
+    assert 'problem while reporting' not in result.stdout.str()
+
+
+def test_without_a_usable_answer_the_run_is_joined_with_a_warning(pytester, server, monkeypatch):
+    server.run_states = [None]  # an Orangebeard that cannot answer the question yet
+    monkeypatch.setenv('ORANGEBEARD_TESTRUN_UUID', RUN)
+    pytester.makepyfile(TESTS)
+    result = pytester.runpytest_subprocess()
+    assert not server.of('/test-run/start') and not server.of('/test-run/finish')
+    assert {r['body']['testRunUUID'] for r in server.of('/test/start')} == {RUN}
+    result.stdout.fnmatch_lines([f'*Orangebeard: problem while reporting*could not check*{RUN}*'])
