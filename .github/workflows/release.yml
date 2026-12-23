@@ -1,38 +1,60 @@
 name: release to PyPI
 
+# Every push to main runs the tests. When the version in pyproject.toml has no tag yet, it is released as well.
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
+
+# One at a time, so that two merges never release the same version
+concurrency:
+  group: release
 
 jobs:
+  version:
+    name: Is the version new?
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      new: ${{ steps.version.outputs.new }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        run: |
+          tag="v$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          status=0
+          git ls-remote --exit-code origin "refs/tags/$tag" || status=$?
+          case $status in
+            0) new=false ;;
+            2) new=true ;; # no such tag
+            *) exit $status ;;
+          esac
+          echo "$tag is new: $new"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+
   test:
     name: Test
+    needs: [version]
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
       pull-requests: write # ci.yml asks for it; there is no comment on a release
     secrets: inherit
+    with:
+      pipeline: ${{ needs.version.outputs.new == 'true' && 'release' || 'main' }}
 
   build:
     name: Build distribution
-    needs: [test]
+    needs: [version, test]
+    if: needs.version.outputs.new == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.x"
-      - name: Tag must match the version in pyproject.toml
-        run: |
-          python - <<'PY'
-          import os, sys, tomllib
-          version = tomllib.load(open("pyproject.toml", "rb"))["project"]["version"]
-          tag = os.environ["GITHUB_REF_NAME"].removeprefix("v")
-          if version != tag:
-              sys.exit(f"Tag {os.environ['GITHUB_REF_NAME']} does not match pyproject.toml version {version}")
-          print(f"Releasing {version}")
-          PY
       - run: python3 -m pip install build --user
       - run: python3 -m build
       - uses: actions/upload-artifact@v7
@@ -57,8 +79,8 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
 
   github-release:
-    name: GitHub release
-    needs: [publish-to-pypi]
+    name: Tag and GitHub release
+    needs: [version, publish-to-pypi]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -70,5 +92,6 @@ jobs:
       - env:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
-          gh release create '${{ github.ref_name }}' dist/*
+          gh release create '${{ needs.version.outputs.tag }}' dist/*
+          --target '${{ github.sha }}'
           --repo '${{ github.repository }}' --generate-notes
