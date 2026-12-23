@@ -3,6 +3,7 @@ import warnings
 
 import pytest
 
+from orangebeard_pytest import existing_run
 from orangebeard_pytest.reporter import OrangebeardReporter
 
 RUN_KEY = 'orangebeard_testrun_uuid'  # in a worker's input: the run it reports into
@@ -22,8 +23,8 @@ def is_distributing(config) -> bool:
 class RunController:
     """Registered in the main process instead of the reporting plugin: it reports no tests itself.
 
-    A run given with ORANGEBEARD_TESTRUN_UUID is only passed on; otherwise the run is started before the workers
-    and finished after them.
+    An open run given with ORANGEBEARD_TESTRUN_UUID is only passed on; otherwise the run is started before the workers
+    and finished after them. This is decided here, once: the workers use the run they get.
     """
 
     def __init__(self, config, settings, create_client):
@@ -37,9 +38,13 @@ class RunController:
                                  'a new file cannot be traced to one test')
 
     def pytest_sessionstart(self, session):  # runs before xdist (trylast) starts the workers
-        if self.run_uuid:
-            return
         try:
+            problem = existing_run.replace_when_closed(self.create_client, self.settings)
+            if problem:
+                self.problems.append(problem)
+            self.run_uuid = self.settings.params.testrun_uuid
+            if self.run_uuid:
+                return
             client = self.create_client(self.settings.params, self.settings)
         except Exception as error:
             warnings.warn(f'Orangebeard reporting disabled, could not create the client: {error}')

@@ -48,8 +48,25 @@ def test_workers_report_into_a_given_run_that_is_left_open(pytester, server, mon
     pytester.runpytest_subprocess('-n', '2').assert_outcomes(passed=8)
 
     assert not server.of('/test-run/start') and not server.of('/test-run/finish')
+    assert len(server.of('/test-run/state/')) == 1
     assert {r['body']['testRunUUID'] for r in server.of('/test/start')} == {RUN}
     assert len(server.of('/test/finish/')) == 8
+
+
+def test_the_main_process_replaces_a_finished_run_once_for_all_workers(pytester, server, monkeypatch):
+    server.run_states = ['FINISHED']
+    monkeypatch.setenv('ORANGEBEARD_TESTRUN_UUID', RUN)
+    pytester.makepyfile(TESTS)
+    result = pytester.runpytest_subprocess('-n', '2')
+    result.assert_outcomes(passed=8)
+
+    assert len(server.of('/test-run/state/')) == 1  # the workers do not ask again
+    [start] = server.of('/test-run/start')
+    [finish] = server.of('/test-run/finish/')
+    assert finish['path'].endswith(start['response'])
+    assert server.index_of(finish) == len(server.requests) - 1
+    assert {r['body']['testRunUUID'] for r in server.of('/test/start')} == {start['response']}
+    result.stdout.fnmatch_lines([f'*Orangebeard: problem while reporting*{RUN}*FINISHED*new run*'])
 
 
 def test_tests_still_run_when_the_run_cannot_be_started(pytester, server):

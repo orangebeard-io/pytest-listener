@@ -9,6 +9,9 @@ jobs:
   test:
     name: Test
     uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      pull-requests: write # ci.yml asks for it; there is no comment on a release
     secrets: inherit
 
   build:
